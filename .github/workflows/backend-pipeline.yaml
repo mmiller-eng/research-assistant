@@ -151,15 +151,12 @@ jobs:
         working-directory: agent
         run: docker compose -f docker-compose.deploy.yml down
 
-  production-deploy:
-    name: Deploy to production
+  approval:
+    name: Manual approval
     needs: test-image
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    environment: production
     permissions:
-      contents: read
-      id-token: write
       issues: write
 
     steps:
@@ -170,6 +167,17 @@ jobs:
           approvers: mmiller82
           minimum-approvals: 1
 
+  production-deploy:
+    name: Deploy to production
+    needs: approval
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
       - uses: actions/checkout@v4
 
       - name: Set image URI

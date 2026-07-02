@@ -66,6 +66,30 @@ docker compose up
 
 The API is available at `http://localhost:8123`. The graph name is `research_assistant`.
 
+## API / Workflow Tests
+
+`client/tests/` contains a pytest suite (`test_workflow.py`) that exercises the real LangGraph API end-to-end — no mocking. Each test creates its own thread against a running server and cleans it up afterward. Coverage includes:
+
+- Thread creation returns a `thread_id`
+- The initial run pauses at an `__interrupt__` with a non-empty analysts list (`name`/`role`/`affiliation` present)
+- `max_analysts` is respected
+- Non-`"yes"` feedback resumes the graph and produces a new interrupt (regeneration)
+- Accepting analysts (`"yes"`) streams to completion and produces a `final_report` with `## Introduction`, a body section, and `## Conclusion`
+
+All tests are marked `@pytest.mark.integration` (registered in `client/pytest.ini`, along with `asyncio_mode = auto`).
+
+### Running locally
+
+Requires a running server (`langgraph up`, or `docker compose up` after `langgraph build`):
+
+```bash
+cd client
+pip install -r requirements.txt
+LANGGRAPH_API_URL=http://localhost:8123 pytest -v -m integration
+```
+
+`LANGGRAPH_API_URL` defaults to `http://localhost:8123` if unset.
+
 ## CI / Cloud Run Deployment
 
 The backend pipeline (`.github/workflows/backend-pipeline.yaml`) triggers on any push to `agent/**` and can also be run manually via `workflow_dispatch`. It runs two sequential jobs:
@@ -81,12 +105,14 @@ The backend pipeline (`.github/workflows/backend-pipeline.yaml`) triggers on any
 Runs after `build` succeeds (`needs: build`).
 
 1. Re-authenticates to Google Cloud and pulls the image built by the `build` job.
-2. Starts the containers using docker compose in detached mode and waits up to 60 seconds for `/ok` to respond.
+2. Starts the containers using docker compose (`docker-compose.deploy.yml`) in detached mode and waits up to 60 seconds for `/ok` to respond.
 3. Outputs container log on failure
-4. Runs the research client against the live container (`RESEARCH_TOPIC` and `REPORT_FILE` are defined as workflow-level env vars).
+4. Runs the [API/workflow integration test suite](#api--workflow-tests) (`pytest -v -m integration`) against the live container.
 5. Outputs container log on failure
-6. Evaluates the report using the LLM-as-judge evaluator.
-7. Stops and removes the container (`if: always()` ensures cleanup on failure).
+6. Runs the research client against the live container (`RESEARCH_TOPIC` and `REPORT_FILE` are defined as workflow-level env vars).
+7. Outputs container log on failure
+8. Evaluates the report using the LLM-as-judge evaluator.
+9. Stops and removes the container (`if: always()` ensures cleanup on failure).
 
 ### `deploy` job
 

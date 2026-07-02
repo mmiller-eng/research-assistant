@@ -14,7 +14,7 @@ dist
 dist-ssr
 *.local
 
-/agent/.python-version
+**/__pycache__
 
 # Editor directories and files
 .vscode/*
@@ -27,16 +27,15 @@ dist-ssr
 *.sln
 *.sw?
 
-# LangGraph API
+# Agent
 .langgraph_api
 .env*
 .next/
 next-env.d.ts
-agent/**/__pycache__
 agent/out
 agent/openapi-run.yaml
-
-client/*.md
+client/report.md
+/agent/.python-version
 
 # Frontend
 frontend/*.json

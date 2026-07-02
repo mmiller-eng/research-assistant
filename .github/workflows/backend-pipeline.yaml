@@ -109,9 +109,17 @@ jobs:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
         run: |
-          docker compose -f docker-compose.yml up --detach
+          docker compose -f docker-compose.deploy.yml up --detach
           echo "Waiting for API to be ready..."
           timeout 60 bash -c 'until curl -sf http://localhost:8123/ok; do sleep 2; done'
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs agent-langgraph-api-1
+
+      - name: Run API integration tests
+        working-directory: client
+        run: pytest -v -m integration
 
       - name: Dump container logs on failure
         if: failure()
@@ -141,17 +149,14 @@ jobs:
       - name: Stop LangGraph API server
         if: always()
         working-directory: agent
-        run: docker compose -f docker-compose.yml down
+        run: docker compose -f docker-compose.deploy.yml down
 
-  production-deploy:
-    name: Deploy to production
+  approval:
+    name: Manual approval
     needs: test-image
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    environment: production
     permissions:
-      contents: read
-      id-token: write
       issues: write
 
     steps:
@@ -162,6 +167,17 @@ jobs:
           approvers: mmiller82
           minimum-approvals: 1
 
+  production-deploy:
+    name: Deploy to production
+    needs: approval
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
       - uses: actions/checkout@v4
 
       - name: Set image URI

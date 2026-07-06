@@ -90,6 +90,10 @@ LANGGRAPH_API_URL=http://localhost:8123 pytest -v -m integration
 
 `LANGGRAPH_API_URL` defaults to `http://localhost:8123` if unset.
 
+### Test history
+
+The `test-image` CI job runs pytest with `--junitxml=results.xml`, then `client/scripts/update_test_history.py` parses that report and appends a row (date, commit, pass/fail status, test counts, duration) to [`client/TEST_HISTORY.md`](../client/TEST_HISTORY.md). On `master`, the updated table is committed back to the repo automatically, giving a running record of integration test results across builds.
+
 ## CI / Cloud Run Deployment
 
 The backend pipeline (`.github/workflows/backend-pipeline.yaml`) triggers on any push to `agent/**` and can also be run manually via `workflow_dispatch`. It runs two sequential jobs:
@@ -107,12 +111,15 @@ Runs after `build` succeeds (`needs: build`).
 1. Re-authenticates to Google Cloud and pulls the image built by the `build` job.
 2. Starts the containers using docker compose (`docker-compose.deploy.yml`) in detached mode and waits up to 60 seconds for `/ok` to respond.
 3. Outputs container log on failure
-4. Runs the [API/workflow integration test suite](#api--workflow-tests) (`pytest -v -m integration`) against the live container.
+4. Runs the [API/workflow integration test suite](#api--workflow-tests) (`pytest -v -m integration --junitxml=results.xml`) against the live container.
 5. Outputs container log on failure
-6. Runs the research client against the live container (`RESEARCH_TOPIC` and `REPORT_FILE` are defined as workflow-level env vars).
-7. Outputs container log on failure
-8. Evaluates the report using the LLM-as-judge evaluator.
-9. Stops and removes the container (`if: always()` ensures cleanup on failure).
+6. Appends a row to [`client/TEST_HISTORY.md`](#test-history) summarizing the run (`if: always()`, so it records both passing and failing runs).
+7. On `master` only, commits the updated `TEST_HISTORY.md` back to the repo.
+8. Runs the research client against the live container (`RESEARCH_TOPIC` and `REPORT_FILE` are defined as workflow-level env vars).
+9. Outputs container log on failure
+10. Evaluates the report using the LLM-as-judge evaluator.
+11. On `master` only, retags the tested image as `:latest` in Artifact Registry.
+12. Stops and removes the container (`if: always()` ensures cleanup on failure).
 
 ### `deploy` job
 

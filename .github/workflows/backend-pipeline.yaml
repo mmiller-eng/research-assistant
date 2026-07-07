@@ -181,7 +181,7 @@ jobs:
         uses: trstringer/manual-approval@v1
         with:
           secret: ${{ secrets.GITHUB_TOKEN }}
-          approvers: mmiller82
+          approvers: mmiller-eng
           minimum-approvals: 1
 
   production-deploy:

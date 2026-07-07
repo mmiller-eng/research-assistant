@@ -119,11 +119,28 @@ jobs:
 
       - name: Run API integration tests
         working-directory: client
-        run: pytest -v -m integration
+        run: pytest -v -m integration --junitxml=results.xml
 
       - name: Dump container logs on failure
         if: failure()
         run: docker logs agent-langgraph-api-1
+
+      - name: Record test history
+        if: always()
+        working-directory: client
+        run: |
+          python scripts/update_test_history.py \
+            --junit results.xml \
+            --history TEST_HISTORY.md \
+            --sha "$GITHUB_SHA" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Commit test history
+        if: always() && github.ref == 'refs/heads/master'
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: update integration test history"
+          file_pattern: client/TEST_HISTORY.md
 
       - name: Generate research report
         working-directory: client
@@ -164,7 +181,7 @@ jobs:
         uses: trstringer/manual-approval@v1
         with:
           secret: ${{ secrets.GITHUB_TOKEN }}
-          approvers: mmiller82
+          approvers: mmiller-eng
           minimum-approvals: 1
 
   production-deploy:
